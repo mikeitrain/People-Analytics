@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Michael Rain – Work samples</title>
+<style>
+:root { --steel: #151615; --bg: #F7F7F7; --moss-d: #00D798; --moss-l: #00A673; --moss-t: #00664A; --line: #D4D6D4; --muted: #6B706D; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--steel); font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 17px; line-height: 1.45; }
+header { background: var(--steel); color: #fff; padding: 40px 24px 34px; }
+.wrap { max-width: 960px; margin: 0 auto; }
+h1 { margin: 0; font-size: 34px; letter-spacing: .5px; font-weight: 700; }
+.sub { margin: 4px 0 0; color: #A9ADAA; font-size: 18px; }
+.sub::after { content: ""; display: block; width: 56px; height: 3px; background: var(--moss-d); margin-top: 16px; }
+main { padding: 34px 24px 16px; }
+h2 { margin: 0 0 6px; font-size: 15px; letter-spacing: 1.5px; text-transform: uppercase; }
+.lead { margin: 0 0 24px; color: #2b2d2b; }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 22px 22px 20px; display: flex; flex-direction: column; }
+.card h3 { margin: 0 0 8px; font-size: 21px; display: flex; align-items: center; gap: 10px; }
+.card h3::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--moss-l); flex: none; }
+.card p { margin: 0 0 18px; color: #2b2d2b; flex: 1; }
+.btn { align-self: flex-start; display: inline-block; background: var(--steel); color: #fff; text-decoration: none; font-weight: 700; padding: 9px 22px; border-radius: 5px; box-shadow: inset 0 -3px 0 var(--moss-d); }
+.btn:hover { background: #2a2c2a; }
+.btn:focus-visible { outline: 3px solid var(--moss-l); outline-offset: 2px; }
+footer { padding: 18px 24px 40px; color: var(--muted); font-size: 15px; }
+footer .wrap { border-top: 1px solid var(--line); padding-top: 16px; }
+footer p { margin: 0 0 4px; }
+footer a { color: var(--moss-t); }
+@media (max-width: 640px) {
+  header { padding: 28px 16px 24px; } main { padding: 26px 16px 10px; } footer { padding: 14px 16px 30px; }
+  h1 { font-size: 28px; } .cards { grid-template-columns: 1fr; gap: 14px; }
+}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Michael Rain</h1>
+  <p class="sub">HR Controller &amp; People Analytics</p>
+</div></header>
+<main><div class="wrap">
+  <h2>Work samples</h2>
+  <p class="lead">Two tools I designed and built for HR controlling. Both run entirely in the browser and use fictitious data.</p>
+  <div class="cards">
+    <section class="card">
+      <h3>HR Controlling Dashboard</h3>
+      <p>Self-service dashboard for FTE and personnel costs: plan vs. actual, cost per FTE, drill-down by region, function and job family, C-level view.</p>
+      <a class="btn" href="hr-dashboard.html">Open</a>
+    </section>
+    <section class="card">
+      <h3>Workforce Plan</h3>
+      <p>Browser-based workforce plan that replaces Excel plans: changes per person, joiners and leavers, salary simulation in scenarios, role-based access.</p>
+      <a class="btn" href="workforce-plan.html">Open</a>
+    </section>
+  </div>
+</div></main>
+<footer><div class="wrap">
+  <p>Data, names and figures are fictitious.</p>
+  <p>Contact: <a href="mailto:michael.rain21@gmail.com">michael.rain21@gmail.com</a></p>
+</div></footer>
+</body>
+</html>
