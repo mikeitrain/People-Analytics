@@ -237,7 +237,7 @@ function optionEls(P, swap){
   a({id:'fridge',pos:'', code:'LG GSXE91EVAD', name:'Side-by-Side Kühlschrank, schwarz', type:'fridge', face:'W', bodyD:620, bodyH:1750, x:2880,y:1700,w:735,d:913,h:1790, neu:0});
   a({id:'oob', pos:'',code:'', name:'Oberschrank über dem Kühlschrank, 2 Flügel', type:'wall', face:'W', fronts:1, fl:2, x:3019,y:1700,w:581,d:913,z:1800,h:TH-1800, top:0});
   a({id:'of2', pos:'',code:'', name:'Passstück zwischen Kühlschrank und Wand', type:'panel', x:3019,y:2613,w:37,d:91,h:TH, sock:1});
-  if(swap){ by('o10a').x = 2350; Object.assign(by('o10b'), {x:1750, band:'L'}); } // Option 2: Ofen/Weinkühler rechts an der Ecke, Schwenktisch-Schrank links an der Arbeitsplatte
+  if(swap){ Object.assign(by('o10a'), {x:2350, band:'R'}); by('o10b').x = 1750; } // alle Türen der Geräteschränke mit Anschlag rechts // Option 2: Ofen/Weinkühler rechts an der Ecke, Schwenktisch-Schrank links an der Arbeitsplatte
   return E;
 }
 const V = {A:{els:planEls(P0)}, B:{els:optionEls(P0)}, C:{els:optionEls(P0,1)}};
@@ -724,9 +724,9 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme
 
 /* ---------- Zustand über Neuveröffentlichungen behalten ---------- */
 let snapOn = false;
-function snapshot(){ if(snapOn && window.claude && claude.hot && claude.hot.snapshot) claude.hot.snapshot(()=>({v:16, P:state.P, A:V.A.els, B:V.B.els, C:V.C.els, variant:state.variant, nid:state.nid})); }
+function snapshot(){ if(snapOn && window.claude && claude.hot && claude.hot.snapshot) claude.hot.snapshot(()=>({v:17, P:state.P, A:V.A.els, B:V.B.els, C:V.C.els, variant:state.variant, nid:state.nid})); }
 function start(d){
-  if(d && d.v===16 && d.P && Array.isArray(d.A) && Array.isArray(d.B)){ try{ state.P = Object.assign({},P0,d.P); V.A.els = d.A; V.B.els = d.B; V.C.els = Array.isArray(d.C)?d.C:optionEls(state.P,1); state.nid = d.nid||1; orig = planEls(state.P); state.variant = V[d.variant]?d.variant:'A'; }
+  if(d && d.v===17 && d.P && Array.isArray(d.A) && Array.isArray(d.B)){ try{ state.P = Object.assign({},P0,d.P); V.A.els = d.A; V.B.els = d.B; V.C.els = Array.isArray(d.C)?d.C:optionEls(state.P,1); state.nid = d.nid||1; orig = planEls(state.P); state.variant = V[d.variant]?d.variant:'A'; }
     catch(_){ state.P = Object.assign({},P0); V.A.els = planEls(P0); V.B.els = optionEls(P0); V.C.els = optionEls(P0,1); state.variant = 'A'; } }
   state.els = V[state.variant].els;
   document.querySelectorAll('[data-variant]').forEach(x=>x.setAttribute('aria-pressed', x.dataset.variant===state.variant));
