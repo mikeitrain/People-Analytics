@@ -44,7 +44,7 @@ button,input,select{font:inherit;color:inherit}
   <div id="load">3D-Modell wird geladen …</div>
   <div id="bar">
    <div class="grp" role="group" aria-label="Variante">
-    <button data-variant="A" aria-pressed="true">Plan</button><button data-variant="B" aria-pressed="false">Option 1</button><button data-variant="C" aria-pressed="false">Option 2</button><button data-variant="D" aria-pressed="false">Option 3</button>
+    <button data-variant="A" aria-pressed="true">Plan</button><button data-variant="B" aria-pressed="false">Option 1</button><button data-variant="C" aria-pressed="false">Option 2</button><button data-variant="E" aria-pressed="false">Option 2.5</button><button data-variant="D" aria-pressed="false">Option 3</button>
    </div>
    <div class="grp"><button id="tOpen" aria-pressed="false" disabled>Auswahl öffnen</button><button id="tClose">Alle schließen</button></div>
    <div class="grp" role="group" aria-label="Ansicht">
@@ -240,9 +240,11 @@ function optionEls(P, swap){
   a({id:'oob', pos:'',code:'', name:'Oberschrank über dem Kühlschrank, 2 Flügel', type:'wall', face:'W', fronts:1, fl:2, x:3019,y:1700,w:581,d:913,z:1800,h:TH-1800, top:0});
   a({id:'of2', pos:'',code:'', name:'Passstück zwischen Kühlschrank und Wand', type:'panel', x:3019,y:2613,w:37,d:91,h:TH, sock:1});
   if(swap){ Object.assign(by('o10a'), {x:2350, band:'R'}); by('o10b').x = 1750; } // alle Türen der Geräteschränke mit Anschlag rechts // Option 2: Ofen/Weinkühler rechts an der Ecke, Schwenktisch-Schrank links an der Arbeitsplatte
+  if(swap===2){ // Option 2.5: vom Schwenktisch-Schrank bleibt nur das Unterteil, die Arbeitsplatte läuft bis zum Ofenschrank
+    Object.assign(by('o10b'), {h:P.SH+KORPUS, segs:[['psm',KT]], name:'Unterschrank 60 mit Schwenktisch', pos:'10b'}); by('ap1').w = 2350; }
   return E;
 }
-const V = {A:{els:planEls(P0)}, B:{els:optionEls(P0)}, C:{els:optionEls(P0,1)}, D:{els:[]}};
+const V = {A:{els:planEls(P0)}, B:{els:optionEls(P0)}, C:{els:optionEls(P0,1)}, D:{els:[]}, E:{els:optionEls(P0,2)}};
 /* Option 3: wie der Plan, nur steht der Kühlschrank an der oberen Wand an Stelle von Pos. 10 */
 function option3Els(P){
   const TH = P.SH+HOCH, E = planEls(P).filter(e=>!['e10','fridge'].includes(e.id)), by = id=>E.find(e=>e.id===id);
@@ -251,8 +253,8 @@ function option3Els(P){
   E.push({id:'of3', pos:'',code:'', name:'Passstück zwischen Kühlschrank und Ecke', type:'panel', face:'S', neu:1, x:2863,y:560,z:0,w:87,d:20,h:TH, sock:1});
   return E;
 }
-const MAKE = {A:P=>planEls(P), B:P=>optionEls(P), C:P=>optionEls(P,1), D:P=>option3Els(P)};
-const VNAME = {A:'Plan', B:'Option 1', C:'Option 2', D:'Option 3'};
+const MAKE = {A:P=>planEls(P), B:P=>optionEls(P), C:P=>optionEls(P,1), D:P=>option3Els(P), E:P=>optionEls(P,2)};
+const VNAME = {A:'Plan', B:'Option 1', C:'Option 2', D:'Option 3', E:'Option 2.5'};
 const state = {P:Object.assign({},P0), variant:'A', els:V.A.els, nid:1, sel:null, walls:'auto', dims:true, pos:false, notes:true, measure:false, move:false};
 let orig = planEls(P0);
 V.D.els = option3Els(P0);
@@ -679,7 +681,7 @@ function setView(k){ let v = VIEWS[k]; const f = getEl('fridge'); if(k==='kuehl'
 function setVariant(v){
   state.variant = v; state.els = V[v].els; state.sel = null; state.move = false;
   document.querySelectorAll('[data-variant]').forEach(x=>x.setAttribute('aria-pressed', x.dataset.variant===v));
-  $('sub').textContent = v==='B' ? 'Option 1: Kühlschrank rechts, Ofen links, Schwenktisch an der Ecke. Alle Maße in mm' : v==='C' ? 'Option 2: Kühlschrank rechts, Schwenktisch links, Ofen an der Ecke. Alle Maße in mm' : v==='D' ? 'Option 3: wie der Plan, Kühlschrank an der oberen Wand statt Pos. 10. Alle Maße in mm' : 'Plan vom 10.12.2025 mit korrigierter linker Wand. Alle Maße in mm';
+  $('sub').textContent = v==='B' ? 'Option 1: Kühlschrank rechts, Ofen links, Schwenktisch an der Ecke. Alle Maße in mm' : v==='C' ? 'Option 2: Kühlschrank rechts, Schwenktisch links, Ofen an der Ecke. Alle Maße in mm' : v==='E' ? 'Option 2.5: wie Option 2, links nur Unterschrank mit Schwenktisch, Arbeitsplatte bis zum Ofenschrank. Alle Maße in mm' : v==='D' ? 'Option 3: wie der Plan, Kühlschrank an der oberen Wand statt Pos. 10. Alle Maße in mm' : 'Plan vom 10.12.2025 mit korrigierter linker Wand. Alle Maße in mm';
   rebuild();
 }
 document.querySelectorAll('[data-variant]').forEach(b=>b.onclick = ()=>setVariant(b.dataset.variant));
@@ -740,9 +742,9 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme
 
 /* ---------- Zustand über Neuveröffentlichungen behalten ---------- */
 let snapOn = false;
-function snapshot(){ if(snapOn && window.claude && claude.hot && claude.hot.snapshot) claude.hot.snapshot(()=>({v:19, P:state.P, A:V.A.els, B:V.B.els, C:V.C.els, D:V.D.els, variant:state.variant, nid:state.nid})); }
+function snapshot(){ if(snapOn && window.claude && claude.hot && claude.hot.snapshot) claude.hot.snapshot(()=>({v:20, P:state.P, A:V.A.els, B:V.B.els, C:V.C.els, D:V.D.els, E:V.E.els, variant:state.variant, nid:state.nid})); }
 function start(d){
-  if(d && d.v===19 && d.P && ['A','B','C','D'].every(q=>Array.isArray(d[q]))){ try{ state.P = Object.assign({},P0,d.P); for(const q in V) V[q].els = d[q]; state.nid = d.nid||1; orig = planEls(state.P); state.variant = V[d.variant]?d.variant:'A'; }
+  if(d && d.v===20 && d.P && Object.keys(V).every(q=>Array.isArray(d[q]))){ try{ state.P = Object.assign({},P0,d.P); for(const q in V) V[q].els = d[q]; state.nid = d.nid||1; orig = planEls(state.P); state.variant = V[d.variant]?d.variant:'A'; }
     catch(_){ state.P = Object.assign({},P0); for(const q in V) V[q].els = MAKE[q](P0); state.variant = 'A'; } }
   state.els = V[state.variant].els;
   document.querySelectorAll('[data-variant]').forEach(x=>x.setAttribute('aria-pressed', x.dataset.variant===state.variant));
