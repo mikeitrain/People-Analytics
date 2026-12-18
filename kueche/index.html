@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Küche 3D-Modell Kommission 1389/1</title>
+<meta name="claude:search" content="Interaktives, maßstäbliches 3D-Modell einer U-Küche mit Halbinsel, Hochschrankwand und Kühlschranknische nach dem Küchenplan Kommission 1389/1. Man dreht und zoomt die Ansicht, wählt Schränke an, ändert Maße und Positionen in Millimetern und erhält eine Änderungsliste. Technischer Zeichnungsstil mit Maßketten, Positionsnummern und Planhinweisen. Küchenplaner, Küchenkonfigurator, 3D-Grundriss.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: 3D-Bühne füllt den Schirm, rechts eine schmale Werkzeugspalte wie der Schriftkopf eines Plans. */
+:root{--paper:#eef0ee;--panel:#fbfbf9;--ink:#1f2a2c;--muted:#66726f;--line:#d3d8d4;--accent:#b8371f;--accent-ink:#fff;--field:#fff;
+ --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--paper:#1b2123;--panel:#232a2c;--ink:#e8ecea;--muted:#9aa6a3;--line:#3a4447;--accent:#ee6a4d;--accent-ink:#1b2123;--field:#1b2123}}
+:root[data-theme="dark"]{color-scheme:dark;--paper:#1b2123;--panel:#232a2c;--ink:#e8ecea;--muted:#9aa6a3;--line:#3a4447;--accent:#ee6a4d;--accent-ink:#1b2123;--field:#1b2123}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font:14px/1.45 var(--sans);overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+</style>
+</head>
+<body>
+
+<style>
+#app{display:grid;grid-template-columns:minmax(0,1fr) 348px;height:100%}
+#stage{position:relative;min-width:0;min-height:0}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+#bar{position:absolute;left:12px;top:12px;right:12px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+#bar>*{pointer-events:auto}
+.grp{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.grp button{border:0;background:none;padding:6px 10px;cursor:pointer;border-right:1px solid var(--line);white-space:nowrap}
+.grp button:last-child{border-right:0}
+.grp button:hover{background:var(--paper)}
+.grp button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.grp button:disabled{color:var(--muted);cursor:default;opacity:.6}
+#hint{position:absolute;left:12px;bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px;color:var(--muted);font-size:12px;max-width:calc(100% - 24px)}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted)}
+#toggleSide{display:none}
+</style>
+<div id="app">
+ <div id="stage">
+  <div id="load">3D-Modell wird geladen …</div>
+  <div id="bar">
+   <div class="grp" role="group" aria-label="Variante">
+    <button data-variant="A" aria-pressed="true">Plan</button><button data-variant="B" aria-pressed="false">Option 1</button><button data-variant="C" aria-pressed="false">Option 2</button>
+   </div>
+   <div class="grp"><button id="tOpen" aria-pressed="false" disabled>Auswahl öffnen</button><button id="tClose">Alle schließen</button></div>
+   <div class="grp" role="group" aria-label="Ansicht">
+    <button data-view="uebersicht">Übersicht</button><button data-view="oben">Draufsicht</button><button data-view="hoch">Hochschränke</button><button data-view="theke">Theke</button><button data-view="spuele">Spüle</button><button data-view="geraete">Geräte</button><button data-view="kuehl">Kühlschrank</button>
+   </div>
+   <div class="grp" role="group" aria-label="Wände">
+    <button data-walls="auto" aria-pressed="true">Wände auto</button><button data-walls="alle" aria-pressed="false">alle</button><button data-walls="aus" aria-pressed="false">aus</button>
+   </div>
+   <div class="grp" role="group" aria-label="Einblendungen">
+    <button id="tDims" aria-pressed="true">Maßketten</button><button id="tPos" aria-pressed="false">Pos.-Nr.</button><button id="tNotes" aria-pressed="true">Hinweise</button><button id="tMeasure" aria-pressed="false">Messen</button>
+   </div>
+   <div class="grp"><button id="toggleSide" aria-expanded="false">Werkzeuge</button></div>
+  </div>
+  <div id="hint">Ziehen dreht, Rechtsklick oder zwei Finger verschieben, Mausrad zoomt. Klick wählt aus, Doppelklick öffnet oder schließt genau die angeklickte Tür.</div>
+ </div>
+
+<style>
+#side{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;min-height:0}
+#side header{padding:14px 16px 12px;border-bottom:2px solid var(--ink)}
+#side h1{font-size:17px;font-weight:600;margin:0 0 2px;text-wrap:balance}
+#side header p{margin:0;color:var(--muted);font-size:12.5px}
+section{padding:12px 16px 14px;border-bottom:1px solid var(--line)}
+h2{font:500 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.empty{color:var(--muted);margin:0}
+.selhead{display:flex;gap:8px;align-items:baseline;margin-bottom:2px}
+.pill{font:500 11px/1 var(--mono);background:var(--ink);color:var(--panel);padding:3px 6px;border-radius:3px}
+.selname{font-weight:600}
+.selcode{color:var(--muted);font:12px var(--mono);margin-bottom:10px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+.fields label{display:grid;gap:3px;font-size:12px;color:var(--muted)}
+.fields input{width:100%;padding:5px 7px;border:1px solid var(--line);border-radius:4px;background:var(--field);font-family:var(--mono);font-variant-numeric:tabular-nums}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.btn{border:1px solid var(--line);background:var(--field);border-radius:4px;padding:5px 9px;cursor:pointer}
+.btn:hover{border-color:var(--ink)}
+.btn[aria-pressed="true"],.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.kv{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:0}
+.kv dt{color:var(--ink)}.kv dd{margin:0;text-align:right}
+.warn{color:var(--accent);font-weight:500}
+ol.log,ul.notes{margin:0;padding-left:18px;display:grid;gap:4px}
+ol.log li{font-size:13px}
+.assume{font-size:12px;color:var(--muted);margin:8px 0 0}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+td{padding:4px 4px;border-top:1px solid var(--line);vertical-align:top}
+tr.pick{cursor:pointer}tr.pick:hover td{background:var(--paper)}
+tr.on td{background:var(--paper);font-weight:500}
+#copyOut{width:100%;height:90px;margin-top:8px;font:12px var(--mono);display:none;background:var(--field);color:var(--ink);border:1px solid var(--line)}
+@media (max-width:820px){
+ #app{grid-template-columns:1fr}
+ #side{position:fixed;left:0;right:0;bottom:0;max-height:62%;border-left:0;border-top:2px solid var(--ink);transform:translateY(100%);transition:transform .2s}
+ #side.open{transform:none}
+ #toggleSide{display:block}
+ #hint{display:none}
+}
+</style>
+ <aside id="side">
+  <header>
+   <h1>Küche, Kommission 1389/1</h1>
+   <p id="sub">Plan vom 10.12.2025 mit korrigierter linker Wand. Alle Maße in mm</p>
+  </header>
+
+  <section>
+   <h2>Auswahl</h2>
+   <div id="sel"><p class="empty">Noch nichts ausgewählt. Klicke im Modell oder in der Positionsliste auf ein Teil, um Maße und Lage zu ändern.</p></div>
+  </section>
+
+  <section>
+   <h2>Abstände, live</h2>
+   <dl class="kv" id="clear"></dl>
+  </section>
+
+  <section>
+   <h2>Änderungsliste</h2>
+   <div id="log"><p class="empty">Keine Änderungen gegenüber dem Plan.</p></div>
+   <div class="row">
+    <button class="btn" id="copyLog">Liste kopieren</button>
+    <button class="btn" id="resetAll">Alle Varianten zurücksetzen</button>
+   </div>
+   <textarea id="copyOut" readonly aria-label="Änderungsliste zum Kopieren"></textarea>
+  </section>
+
+  <section>
+   <h2>Neues Teil</h2>
+   <div class="row" style="margin-top:0">
+    <button class="btn" data-add="base">Unterschrank</button>
+    <button class="btn" data-add="tall">Hochschrank</button>
+    <button class="btn" data-add="wall">Hängeschrank</button>
+    <button class="btn" data-add="box">Quader</button>
+   </div>
+  </section>
+
+  <section>
+   <h2>Höhen und Raum</h2>
+   <div class="fields">
+    <label>Sockelhöhe<input id="pSH" type="number" step="10" min="50" max="250"></label>
+    <label>Arbeitsplatte, Stärke<input id="pT" type="number" step="1" min="8" max="80"></label>
+    <label>Raumhöhe<input id="pH" type="number" step="10" min="2000" max="4000"></label>
+    <label>Fensterbrüstung<input id="pSill" type="number" step="10" min="0" max="2000"></label>
+    <label>Fensterhöhe<input id="pWinH" type="number" step="10" min="200" max="2500"></label>
+    <label>Arbeitshöhe<input id="pAP" type="text" readonly tabindex="-1"></label>
+    <label>Linke Wand, Länge<input id="pL" type="number" step="10" min="4050" max="6000"></label>
+    <label>Nischentiefe<input id="pN2" type="number" step="10" min="0" max="1500"></label>
+   </div>
+   <p class="assume">Linke Wand nach Aufmaß vor Ort: 4300 statt 4700 im Plan, vom zweiten Fenster bis zur Ecke 300 statt 700. Die Höhen stehen nicht im Grundriss und sind angenommen. Korpushöhen 780 und 2140 stammen aus den Artikelnummern.</p>
+  </section>
+
+  <section>
+   <h2>Hinweise aus dem Plan</h2>
+   <ul class="notes">
+    <li>Regalbrett von Michael Ott, ca. 150 cm lang, mit Beleuchtung</li>
+    <li>Mitnehmer beim obersten Schub (Pos. 10)</li>
+    <li>Kochfeld in Matt bestellen</li>
+    <li>15 cm Raum für das Abluftrohr nach draußen</li>
+   </ul>
+  </section>
+
+  <section>
+   <h2>Positionsliste</h2>
+   <table id="list"><tbody></tbody></table>
+  </section>
+ </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+'use strict';
+/* ---------- Plandaten (mm). x = Abstand von der linken Wand, y = Abstand von der oberen Wand, z = Höhe ---------- */
+// L: Länge der linken Wand. Plan 4700, vor Ort gemessen 4300 (Fenster bis Ecke 300 statt 700). n2: Nischentiefe; die Wand mit dem Durchgang bleibt bei 4100.
+const P0 = {SH:100, T:16, H:2500, sill:950, winH:1200, L:4300, n2:200};
+const KORPUS = 780, HOCH = 2140;
+function planEls(P){
+  const BT = P.SH+KORPUS, AP = BT+P.T, TH = P.SH+HOCH;
+  const E = [];
+  const a = (o)=>E.push(Object.assign({z:0,face:'S'},o));
+  // Zeile an der oberen Wand
+  a({id:'e7', pos:'7', code:'UEP0978', name:'Eckpassstück', type:'blind', x:0,y:0,w:650,d:580,h:BT, sock:1});
+  a({id:'e8', pos:'8', code:'U10078Z2', name:'Unterschrank, 2 Auszüge', type:'base', fronts:2, x:650,y:0,w:1000,d:580,h:BT, sock:1});
+  a({id:'e9', pos:'9', code:'U3078Z-V', name:'Unterschrank 30', type:'base', fronts:1, x:1650,y:0,w:300,d:580,h:BT, sock:1});
+  a({id:'e10',pos:'10',code:'U10078Z2-I', name:'Unterschrank, 2 Auszüge, Innenschub', type:'base', fronts:2, x:1950,y:0,w:1000,d:580,h:BT, sock:1});
+  a({id:'e11',pos:'11',code:'UEP0978', name:'Eckpassstück', type:'blind', x:2950,y:0,w:650,d:650,h:BT, sock:1});
+  // Spülenseite an der linken Wand
+  a({id:'e6', pos:'6', code:'US6078-S', name:'Spülenschrank', type:'base', fronts:1, face:'E', x:0,y:650,w:580,d:600,h:BT, sock:1});
+  a({id:'e5', pos:'5', code:'UT6078GV86', name:'Geschirrspüler, Front', type:'base', gs:1, fronts:1, face:'E', x:0,y:1250,w:580,d:600,h:BT, sock:1});
+  a({id:'e4', pos:'4', code:'UEP0978', name:'Eckpassstück', type:'blind', x:0,y:1850,w:650,d:650,h:BT, sock:1});
+  // Halbinsel
+  a({id:'e3', pos:'3', code:'UL12078Z2', name:'Kochfeld-Unterschrank, 2 Auszüge', type:'base', fronts:2, face:'N', x:650,y:1920,w:1200,d:580,h:BT, sock:1});
+  a({id:'e1', pos:'1', code:'URWE78', name:'Rückwand Halbinsel', type:'panel', x:0,y:2650,w:1850,d:16,h:BT, sock:1});
+  a({id:'e2', pos:'2', code:'WEUI1678-120', name:'Wange Halbinsel', type:'panel', x:1850,y:1926,w:16,d:1050,h:BT, sock:1});
+  // Arbeitsplatten
+  a({id:'ap1', pos:'AP', code:'', name:'Arbeitsplatte Zeile', type:'ap', x:0,y:0,w:3019,d:600,z:BT,h:P.T, top:1});
+  a({id:'ap2', pos:'AP', code:'', name:'Arbeitsplatte Spüle', type:'ap', x:0,y:600,w:600,d:1300,z:BT,h:P.T, top:1});
+  a({id:'ap3', pos:'AP', code:'', name:'Arbeitsplatte Halbinsel mit Theke', type:'ap', x:0,y:1900,w:1886,d:1080,z:BT,h:P.T, top:1});
+  a({id:'sink',pos:'6.2',code:'54570223', name:'Spülbecken', type:'sink', x:60,y:674,w:441,d:551,z:AP-200,h:200, top:2});
+  a({id:'tap', pos:'',  code:'', name:'Armatur', type:'tap', face:'E', x:8,y:924,w:50,d:50,z:AP,h:300, top:2});
+  a({id:'hob', pos:'3.3',code:'EX80BNX68E', name:'Kochfeld 80 cm mit Muldenlüfter', type:'hob', x:854,y:1964,w:792,d:512,z:AP,h:6, top:2});
+  // Hochschrankwand
+  a({id:'e16',pos:'16',code:'AL15139', name:'Passleiste neben Glasschrank', type:'panel', dark:1, x:3019,y:0,w:37,d:50,z:TH-1390,h:1390, top:1});
+  a({id:'e17',pos:'17',code:'AJ6013658GL', name:'Aufsatzschrank Glas', type:'glass', face:'W', x:3019,y:50,w:581,d:600,z:BT,h:1360, top:1});
+  a({id:'e12',pos:'12',code:'GR214OA', name:'Geräteschrank Backofen', type:'tall', face:'W', oven:'steel', x:3019,y:650,w:581,d:600,h:TH, sock:1});
+  a({id:'e13',pos:'13',code:'HRDT75214B', name:'Durchgangstür zur Speise, 75 breit', durch:1, band:'L', segs:[['door',9999]], type:'tall', face:'W', white:1, x:3019,y:1250,w:371,d:750,h:TH, sock:1});
+  a({id:'e14',pos:'14',code:'GR214OA + HB976GMB1', name:'Geräteschrank mit Backofen', type:'tall', face:'W', oven:'black', x:3019,y:2000,w:581,d:600,h:TH, sock:1});
+  a({id:'e15',pos:'15',code:'HP-10214', name:'Passstück Hochschrank', type:'panel', x:3019,y:2600,w:37,d:100,h:TH, sock:1});
+  // Bestand und Zubehör
+  // LG GSXE91EVAD laut Hersteller: 913 x 1790 x 735 (Tiefe mit Griff), Gehäuse 1750 hoch, 620 tief ohne Tür. Mittig in der 1200er Nische, Rückseite an der Wand.
+  a({id:'fridge',pos:'', code:'LG GSXE91EVAD', name:'Side-by-Side Kühlschrank, schwarz', type:'fridge', face:'N', bodyD:620, bodyH:1750, x:143,y:P.L-735,w:913,d:735,h:1790});
+  a({id:'st1',pos:'',code:'',name:'Barhocker',type:'stool',x:199,y:2684,w:300,d:300,h:650});
+  a({id:'st2',pos:'',code:'',name:'Barhocker',type:'stool',x:741,y:2708,w:300,d:300,h:650});
+  a({id:'st3',pos:'',code:'',name:'Barhocker',type:'stool',x:1318,y:2724,w:300,d:300,h:650});
+  a({id:'shelf',pos:'',code:'',name:'Regalbrett mit Beleuchtung (Lage angenommen)',type:'shelf',x:50,y:0,w:1500,d:200,z:1450,h:40});
+  return E;
+}
+const TYPE_LABEL = {base:'Unterschrank',tall:'Hochschrank',blind:'Ecke',panel:'Platte',ap:'Arbeitsplatte',sink:'Spüle',tap:'Armatur',hob:'Kochfeld',glass:'Glasschrank',fridge:'Kühlschrank',stool:'Hocker',shelf:'Regal',wall:'Hängeschrank',box:'Quader'};
+
+/* ---------- Zustand ---------- */
+/* Option 1: Kühlschrank an die Hochschrankwand vor die Schräge, Tür zur Speise nach links, Geräte in einen Hochschrank an Stelle von Pos. 10 */
+function optionEls(P, swap){
+  const TH = P.SH+HOCH, E = planEls(P).filter(e=>!['e10','e12','e14','e15','fridge'].includes(e.id)), by = id=>E.find(e=>e.id===id);
+  const KT = KORPUS+P.T; // Höhe vom Sockel bis Oberkante Arbeitsplatte
+  by('ap1').w = 1750;
+  Object.assign(by('e9'), {w:100, code:'', name:'Passstück 10 (statt Unterschrank 30)'});
+  Object.assign(by('e13'), {y:950});
+  Object.assign(by('e17'), {face:'E', open:1, name:'Regalschrank, von der Speise aus zugänglich'});
+  const a = o=>E.push(Object.assign({z:0,face:'S',neu:1},o));
+  a({id:'o10a',pos:'10a',code:'Backofen HB976GMB1', name:'Geräte-Hochschrank 60: Weinkühler, Backofen ab Arbeitshöhe, Tür', type:'tall', segs:[['wine',KT],['black',595],['door',9999]], x:1750,y:0,w:600,d:580,h:TH, sock:1});
+  a({id:'o10b',pos:'10b',code:'Schwenkbeschlag z. B. Kesseböhmer ChefsTable', name:'Geräte-Hochschrank 60: Schwenktisch unten, Kaffeebar mit Auszugsboden, Tür oben', type:'tall', segs:[['psm',KT],['tablar',700],['door',9999]], x:2350,y:0,w:600,d:580,h:TH, sock:1});
+  a({id:'of0', pos:'',code:'', name:'Passstück in der Ecke', type:'panel', x:2950,y:560,w:69,d:20,h:TH, sock:1});
+  a({id:'oaz', pos:'',code:'', name:'Hochschrank-Auszug 30 (Apothekerauszug)', type:'tall', face:'W', segs:[['auszug',9999]], x:3019,y:650,w:581,d:300,h:TH, sock:1});
+  // LG GSXE91EVAD: direkt neben der Tür. Gehäuse steht 24 mm vor den Hochschrankfronten, damit die hintere Ecke 15 mm vor der Schräge bleibt; Türen und Griff weitere 115.
+  a({id:'fridge',pos:'', code:'LG GSXE91EVAD', name:'Side-by-Side Kühlschrank, schwarz', type:'fridge', face:'W', bodyD:620, bodyH:1750, x:2880,y:1700,w:735,d:913,h:1790, neu:0});
+  a({id:'oob', pos:'',code:'', name:'Oberschrank über dem Kühlschrank, 2 Flügel', type:'wall', face:'W', fronts:1, fl:2, x:3019,y:1700,w:581,d:913,z:1800,h:TH-1800, top:0});
+  a({id:'of2', pos:'',code:'', name:'Passstück zwischen Kühlschrank und Wand', type:'panel', x:3019,y:2613,w:37,d:91,h:TH, sock:1});
+  if(swap){ by('o10a').x = 2350; Object.assign(by('o10b'), {x:1750, band:'L'}); } // Option 2: Ofen/Weinkühler rechts an der Ecke, Schwenktisch-Schrank links an der Arbeitsplatte
+  return E;
+}
+const V = {A:{els:planEls(P0)}, B:{els:optionEls(P0)}, C:{els:optionEls(P0,1)}};
+const VNAME = {A:'Plan', B:'Option 1', C:'Option 2'};
+const state = {P:Object.assign({},P0), variant:'A', els:V.A.els, nid:1, sel:null, walls:'auto', dims:true, pos:false, notes:true, measure:false, move:false};
+let orig = planEls(P0);
+const baseEls = ()=>state.variant==='A'?planEls(state.P):optionEls(state.P, state.variant==='C');
+const setEls = a=>{ state.els = a; V[state.variant].els = a; };
+const clone = o=>JSON.parse(JSON.stringify(o));
+
+/* ---------- Szene ---------- */
+if(!window.THREE){document.getElementById('load').textContent='Die 3D-Bibliothek konnte nicht geladen werden. Bitte die Seite mit Internetverbindung neu laden.';throw new Error('three');}
+const stage = document.getElementById('stage');
+const css = n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.insertBefore(renderer.domElement, stage.firstChild);
+document.getElementById('load').remove();
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, 1, 50, 140000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = .12; controls.maxPolarAngle = Math.PI/2-.02; controls.minDistance = 400; controls.maxDistance = 60000;
+scene.add(new THREE.AmbientLight(0xffffff, .32), new THREE.HemisphereLight(0xffffff, 0xb0aca2, .46));
+const sun = new THREE.DirectionalLight(0xffffff, .4);
+sun.position.set(-2500, 6500, 5200); sun.target.position.set(2200,0,2300); sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-4500,right:4500,top:4500,bottom:-4500,near:500,far:16000}); sun.shadow.bias = -.0006;
+scene.add(sun, sun.target);
+
+function noiseTex(base, amp){
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = base; g.fillRect(0,0,256,256);
+  for(let i=0;i<2600;i++){ const v = Math.random(); g.fillStyle = `rgba(${v>.5?255:0},${v>.5?255:0},${v>.5?255:0},${Math.random()*amp})`; const s = 2+Math.random()*26; g.fillRect(Math.random()*256, Math.random()*256, s, s*(.3+Math.random())); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+const std = (o)=>new THREE.MeshStandardMaterial(Object.assign({roughness:.85, metalness:0}, o));
+const apTex = noiseTex('#585b5e', .022);
+const M = {
+  front: std({color:0xf1efe9}), korpus: std({color:0x3d4a4c}), sockel: std({color:0x2a3032}),
+  ap: std({color:0xffffff, map:apTex, roughness:.7}), steel: std({color:0xc3c7ca, metalness:.25, roughness:.45}),
+  black: std({color:0x121416, roughness:.25, metalness:.2}), glassDark: std({color:0x1b2022, roughness:.1, metalness:.3}),
+  glass: std({color:0x58686b, transparent:true, opacity:.28, roughness:.05, depthWrite:false}),
+  white: std({color:0xf6f6f4, roughness:.5}), chrome: std({color:0xd4d8da, metalness:.3, roughness:.35}),
+  wall: std({color:0xf4f3ef, roughness:1}), floor: std({color:0xe4e0d8, roughness:1}),
+  oak: std({color:0xb98f5e}), fridge: std({color:0x2d3033, metalness:.3, roughness:.42}), led: new THREE.MeshBasicMaterial({color:0xfff1cf}),
+  zone: std({color:0xc9cdd0, roughness:.4}), sky: new THREE.MeshBasicMaterial({color:0xcfe3ee}),
+  duct: new THREE.MeshBasicMaterial({color:0xb8371f, transparent:true, opacity:.22, depthWrite:false}),
+  neu: std({color:0xdfe6e2})
+};
+const edgeMat = new THREE.LineBasicMaterial({color:0x1f2a2c, transparent:true, opacity:.35});
+const root = new THREE.Group(), wallsG = new THREE.Group(), elsG = new THREE.Group(), overG = new THREE.Group(), measG = new THREE.Group();
+scene.add(root); root.add(wallsG, elsG, overG, measG);
+
+/* Quader in Plankoordinaten: x, y (Plan), z (Höhe) */
+function mesh(geo, mat, edges){
+  const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true;
+  if(edges!==false){ const l = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), edgeMat); l.raycast = ()=>{}; m.add(l); }
+  return m;
+}
+function box(g, x,y,z,w,d,h, mat, edges){
+  if(w<=0||d<=0||h<=0) return null;
+  const m = mesh(new THREE.BoxGeometry(w,h,d), mat, edges); m.position.set(x+w/2, z+h/2, y+d/2); g.add(m); return m;
+}
+/* Lokales Bauen: Breite entlang lokal x, Tiefe entlang lokal z, Front bei +D/2 */
+function localGroup(el){
+  const g = new THREE.Group(); const side = el.face==='E'||el.face==='W';
+  g.position.set(el.x+el.w/2, el.z, el.y+el.d/2);
+  g.rotation.y = {S:0, N:Math.PI, E:Math.PI/2, W:-Math.PI/2}[el.face]||0;
+  return {g, W: side?el.d:el.w, D: side?el.w:el.d};
+}
+function lb(g, x0,x1, y0,y1, z0,z1, mat, edges){
+  const w=x1-x0,h=y1-y0,d=z1-z0; if(w<=0||h<=0||d<=0) return null;
+  const m = mesh(new THREE.BoxGeometry(w,h,d), mat, edges); m.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2); g.add(m); return m;
+}
+const FT = 20, GRIFF = 24, FUGE = 2;
+const isOpen = el=>el.aufS ? el.aufS.some(Boolean) : !!el.auf;
+const segOpen = (el,i)=>el.aufS ? !!el.aufS[i] : !!el.auf;
+const canOpen = el=>['base','tall','wall','fridge'].includes(el.type) || (el.type==='glass' && !el.open);
+const SEGNAME = {door:'Tür', tablar:'Gerätefach mit Auszugsboden', psm:'Schwenktisch', auszug:'Auszug', wine:'Weinkühler', steel:'Backofen', black:'Backofen', offen:'offenes Fach'};
+function segList(el){
+  if(el.type==='tall'){ const base = el.segs || [['door',890]].concat(el.oven?[[el.oven,595]]:[]), SH = el.durch?0:(el.sock?state.P.SH:0), all = base.concat(base.reduce((q,x)=>q+x[1],0) < el.h-SH-20 ? [['door',9999]] : []);
+    const n = all.length, cnt = {}; all.forEach(x=>cnt[x[0]] = (cnt[x[0]]||0)+1); const seen = {};
+    return all.map(([k],i)=>{ seen[k] = (seen[k]||0)+1; const pos = n>1 ? (i===0?' unten':i===n-1?' oben':' Mitte') : ''; return {i, can:k!=='offen', label:SEGNAME[k]+(cnt[k]>1||k==='door'?pos:'')}; }); }
+  if(el.type==='fridge') return [{i:0,can:true,label:'Gefriertür'},{i:1,can:true,label:'Kühltür'}];
+  if(el.type==='wall' && el.fl===2) return [{i:0,can:true,label:'Flügel links'},{i:1,can:true,label:'Flügel rechts'}];
+  if(el.type==='base'){ const n = el.fronts||1; return Array.from({length:n},(_,i)=>({i, can:true, label:el.gs?'Geschirrspülertür':n===1?'Auszug':i===n-1?'Auszug oben':i===0?'Auszug unten':'Auszug Mitte'})); }
+  if(canOpen(el)) return [{i:0,can:true,label:'Tür'}];
+  return [];
+}
+function swingDoor(g, el, a,b, y0,y1, f1, mat, band){ const L = (band||el.band)==='L'; return lb(g, L?a-2:b-17, L?a+17:b+2, y0,y1, f1,f1+(b-a), mat); }
+function buildCabinet(el){
+  const {g,W,D} = localGroup(el), SH = el.sock?state.P.SH:0, H = el.h, kor = el.white?M.front:M.korpus;
+  if(SH && !el.durch) lb(g, -W/2,W/2, 0,SH, -D/2,D/2-60, M.sockel);
+  const sk = state.els.find(k=>k.type==='sink' && k.x+k.w/2>el.x && k.x+k.w/2<el.x+el.w && k.y+k.d/2>el.y && k.y+k.d/2<el.y+el.d && k.z<el.z+H);
+  if(el.durch){ lb(g, -W/2,-W/2+16, 0,H, -D/2,D/2-FT, kor); lb(g, W/2-16,W/2, 0,H, -D/2,D/2-FT, kor); lb(g, -W/2+16,W/2-16, H-16,H, -D/2,D/2-FT, kor); }
+  else lb(g, -W/2,W/2, SH, sk?Math.max(SH+10,sk.z-el.z-4):H, -D/2,D/2-FT, kor);
+  const f0 = D/2-FT, f1 = D/2, a = -W/2+FUGE, b = W/2-FUGE;
+  if(el.type==='base'||el.type==='wall'||el.type==='box'){
+    const n = el.fronts||1, fh = (H-SH)/n;
+    const mark = (c0,si)=>{ for(let c=c0;c<g.children.length;c++) g.children[c].userData.seg = si; };
+    for(let i=0;i<n;i++){ const y0 = SH+i*fh+(i?FUGE:0), y1 = SH+(i+1)*fh-(el.type==='base'?GRIFF:FUGE), fm = el.type==='box'?M.neu:M.front;
+      if(el.type==='wall' && el.fl===2){ // zwei Flügel, Bänder außen
+        lb(g, a+16,b-16, y0+16,y1-10, f0-2,f0, M.sockel, false);
+        for(const [x0,x1,bd,si] of [[a,-1,'L',0],[1,b,'R',1]]){ const c0 = g.children.length; if(segOpen(el,si)) swingDoor(g, el, x0,x1, y0,y1, f1, fm, bd); else lb(g, x0,x1, y0,y1, f0,f1, fm); mark(c0,si); }
+        continue; }
+      const c0 = g.children.length, op = segOpen(el,i) && el.type!=='box';
+      if(!op) lb(g, a,b, y0,y1, f0,f1, fm);
+      else { lb(g, a+16,b-16, y0+16,y1-10, f0,f0+2, M.sockel, false);
+        if(el.type==='wall') swingDoor(g, el, a,b, y0,y1, f1, fm);
+        else if(el.gs){ lb(g, a,b, y0,y0+FT, f1,f1+(y1-y0), fm); lb(g, a+30,b-30, y0+FT,y0+FT+12, f1+60,f1+(y1-y0)-60, M.steel, false); } // Geschirrspülertür klappt nach unten
+        else { const E = i===n-1 ? 400 : 250; lb(g, a,b, y0,y1, f1+E-FT,f1+E, fm); lb(g, a+18,b-18, y0+20,Math.min(y1-40,y0+200), f0-380+E,f1+E-FT, M.steel); } }
+      mark(c0,i); }
+  } else if(el.type==='tall'){
+    const base = el.segs || [['door',890]].concat(el.oven?[[el.oven,595]]:[]), all = base.concat(base.reduce((q,x)=>q+x[1],0) < H-SH-20 ? [['door',9999]] : []);
+    const inner = (y0,y1,mat)=>lb(g, a+18,b-18, y0+18,y1-18, f0,f0+2, mat||M.neu, false);
+    const drawSeg = (k,y0,y1,op)=>{
+      if(k==='offen'){ inner(y0,y1,M.sockel); lb(g, a+18,b-18, y0+18,y0+34, f0,f0+6, kor, false); return; } // offenes Fach ohne Tür
+      if(k==='auszug' && op){ // kompletter Hochschrank-Auszug: Front fährt mit Rahmen und Körben 480 heraus
+        const E = 480; inner(y0,y1,M.sockel); lb(g, a,b, y0,y1, f1+E-FT,f1+E, M.front);
+        lb(g, -8,8, y0+30,y0+50, f0-420,f1+E-FT, M.steel, false); lb(g, -8,8, y1-50,y1-30, f0-420,f1+E-FT, M.steel, false);
+        for(let n=0;n<5;n++){ const yy = y0+70+n*(y1-y0-140)/5; lb(g, a+28,b-28, yy,yy+10, f0+10,f1+E-FT-10, M.steel); lb(g, a+28,a+34, yy+10,yy+90, f0+10,f1+E-FT-10, M.steel, false); lb(g, b-34,b-28, yy+10,yy+90, f0+10,f1+E-FT-10, M.steel, false); }
+        return; }
+      if(k==='auszug' || ((k==='door'||k==='tablar'||k==='psm') && !op)){ lb(g, a,b, y0,y1, f0,f1, M.front); return; }
+      if(k==='door' && el.durch){ const L = el.band==='L'; // Durchgangstür: Blatt schwenkt nach innen in die Speise oder nach außen
+        if(el.innen) lb(g, L?a-2:b-17, L?a+17:b+2, y0,y1, f0-(b-a),f0, M.front); else swingDoor(g, el, a,b, y0,y1, f1, M.front); return; }
+      if(k==='door'){ inner(y0,y1); for(let q=1;q<=Math.floor((y1-y0)/330);q++) lb(g, a+18,b-18, y0+q*320,y0+q*320+16, f0,f0+4, M.front, false); swingDoor(g, el, a,b, y0,y1, f1, M.front); return; }
+      if(k==='tablar'){ // Gerätefach: Tür offen, Auszugsboden 350 nach vorn gefahren, Kaffeemaschine als Platzhalter
+        inner(y0,y1); swingDoor(g, el, a,b, y0,y1, f1, M.front);
+        lb(g, a+22,b-22, y0+18,y0+40, f0-150,f1+350, M.steel); lb(g, -130,130, y0+40,y0+400, f1-40,f1+310, M.sockel); return; }
+      if(k==='psm'){ // Parallelschwenkmechanik: Boden aus dem Unterteil nach vorn oben geschwenkt und eingerastet, Oberkante auf Arbeitshöhe
+        inner(y0,y1); swingDoor(g, el, a,b, y0,y1, f1, M.front);
+        const z0 = f1+40, z1 = f1+460, yt = y1+FUGE; lb(g, a+40,b-40, yt-19,yt, z0,z1, M.front);
+        for(const x of [a+26, b-38]) for(const q of [.3,.8]){ const p1 = [y0+(yt-y0)*.42, f0-260+q*200], p2 = [yt-19, z0+(z1-z0)*q], dy = p2[0]-p1[0], dz = p2[1]-p1[1], len = Math.hypot(dy,dz);
+          const m = mesh(new THREE.BoxGeometry(12,len,24), M.steel, false); m.position.set(x+6,(p1[0]+p2[0])/2,(p1[1]+p2[1])/2); m.rotation.x = Math.atan2(dz,dy); g.add(m); }
+        lb(g, -157,157, yt,yt+309, z0+20,z0+408, M.black); return; } // Heißluftfritteuse 314 x 388 x 309 als Platzhalter
+      if(k==='wine'){
+        if(op){ lb(g, a,b, y0,y1, f0,f0+2, M.black, false); lb(g, a+30,b-30, y0+30,y1-30, f0+2,f0+4, M.glassDark, false);
+          for(let q=1;q<=5;q++) lb(g, a+40,b-40, y0+q*(y1-y0)/6,y0+q*(y1-y0)/6+8, f0+4,f0+8, M.oak, false);
+          swingDoor(g, el, a,b, y0,y1, f1, M.black, el.band||'L'); return; }
+        lb(g, a,b, y0,y1, f0,f1, M.black); lb(g, a+40,b-40, y0+40,y1-40, f1,f1+3, M.glassDark, false); lb(g, a+60,b-60, y1-30,y1-18, f1+3,f1+22, M.steel, false); return; }
+      const om = k==='steel'?M.steel:M.black, alt = k==='steel'?M.glassDark:M.steel;
+      if(op){ lb(g, a,b, y0,y1, f0,f0+6, om, false); lb(g, a+45,b-45, y0+45,y1-120, f0+6,f0+9, M.glassDark, false); lb(g, a+60,b-60, y1-70,y1-45, f0+6,f0+9, alt, false);
+        lb(g, a+4,b-4, y0+8,y0+48, f1,f1+(y1-y0-110), om); return; } // Backofentür nach unten geklappt
+      lb(g, a,b, y0,y1, f0,f1, om); lb(g, a+70,b-70, y0+75,y1-165, f1,f1+3, M.glassDark, false); lb(g, a+60,b-60, y1-70,y1-45, f1,f1+3, alt, false); lb(g, a+50,b-50, y1-128,y1-112, f1+22,f1+38, om, false);
+    };
+    let y = el.durch?0:SH;
+    all.forEach(([k,hh],si)=>{ if(y>=H-20) return; const y0 = y+(si?FUGE:0), last = y+hh>=H, y1 = last?H:y+hh-FUGE; y += hh; const c0 = g.children.length;
+      drawSeg(k,y0,y1,segOpen(el,si)); for(let c=c0;c<g.children.length;c++) g.children[c].userData.seg = si; });
+  }
+  return g;
+}
+function buildGlass(el){
+  const {g,W,D} = localGroup(el), H = el.h, t = 16;
+  lb(g, -W/2,-W/2+t, 0,H, -D/2,D/2-FT, M.korpus); lb(g, W/2-t,W/2, 0,H, -D/2,D/2-FT, M.korpus);
+  lb(g, -W/2+t,W/2-t, 0,t, -D/2,D/2-FT, M.korpus); lb(g, -W/2+t,W/2-t, H-t,H, -D/2,D/2-FT, M.korpus);
+  lb(g, -W/2+t,W/2-t, t,H-t, -D/2,-D/2+t, M.korpus);
+  for(let i=1;i<=3;i++){ const y = i*H/4; lb(g, -W/2+t,W/2-t, y,y+8, -D/2+t,D/2-FT-10, M.glassDark, false); lb(g, -W/2+t+10,W/2-t-10, y-5,y, -D/2+t+20,-D/2+t+32, M.led, false); }
+  if(!el.open){ const gl = isOpen(el) ? lb(g, W/2-FT,W/2, 0,H, D/2,D/2+W-2*FUGE, M.glass) : lb(g, -W/2+FUGE,W/2-FUGE, 0,H, D/2-FT,D/2, M.glass); if(gl) gl.castShadow = false; }
+  return g;
+}
+function fridgeDoors(el){ const W = (el.face==='E'||el.face==='W')?el.d:el.w, D = (el.face==='E'||el.face==='W')?el.w:el.d, body = Math.min(el.bodyD||D-60, D-30), lw = Math.min(W-100, el.fzW||Math.round(W*.45)); return {W, D, body, lw, rw:W-lw, t:D-22-body}; }
+function buildFridge(el){
+  const {g,W,D} = localGroup(el), H = el.h, q = fridgeDoors(el), split = -W/2+q.lw;
+  const bz = -D/2+q.body, bh = Math.min(el.bodyH||H, H), dz = D/2-22; // Gehäuse, Türblatt, Griff bis D/2
+  lb(g, -W/2,W/2, 0,bh, -D/2,bz, M.fridge);
+  lb(g, -W/2+2,W/2-2, 0,50, bz,bz+40, M.sockel);
+  const oL = segOpen(el,0), oR = segOpen(el,1), mk = (c0,si)=>{ for(let c=c0;c<g.children.length;c++) g.children[c].userData.seg = si; };
+  if(oL||oR){ lb(g, -W/2+30,W/2-30, 60,bh-20, bz,bz+2, M.white, false); lb(g, split-8,split+8, 55,bh, bz-2,bz+4, M.fridge, false); }
+  let c0 = g.children.length; // Gefriertür: offen steht das Türblatt um seine Stärke seitlich über das Gehäuse
+  if(oL) lb(g, -W/2-q.t,-W/2, 55,H, bz,bz+q.lw-2, M.fridge);
+  else { lb(g, -W/2+2,split-2, 55,H, bz,dz, M.fridge); lb(g, -W/2+95,split-95, H*.52,H*.52+330, dz,dz+3, M.glassDark, false); lb(g, -W/2+125,split-125, H*.52+40,H*.52+190, dz+3,dz+5, M.steel, false); lb(g, split-34,split-12, H*.3,H*.86, dz,D/2, M.steel, false); }
+  mk(c0,0); c0 = g.children.length;
+  if(oR) lb(g, W/2,W/2+q.t, 55,H, bz,bz+q.rw-2, M.fridge);
+  else { lb(g, split+2,W/2-2, 55,H, bz,dz, M.fridge); lb(g, split+60,W/2-60, H*.5,H-110, dz,dz+3, M.glassDark, false); lb(g, split+12,split+34, H*.3,H*.86, dz,D/2, M.steel, false); }
+  mk(c0,1);
+  // Schwenkbereich der Türen am Boden
+  for(const [hx,r,sg] of [[-W/2,q.lw,1],[W/2,q.rw,-1]]){ const pts = [new THREE.Vector3(hx,4,bz)]; for(let k=0;k<=24;k++){ const th = k/24*Math.PI/2; pts.push(new THREE.Vector3(hx+sg*r*Math.cos(th),4,bz+r*Math.sin(th))); } pts.push(new THREE.Vector3(hx,4,bz));
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), dimMat); l.raycast = ()=>{}; g.add(l); }
+  return g;
+}
+function cyl(g, x,y,z, r,h, mat){ const m = mesh(new THREE.CylinderGeometry(r,r,h,28), mat, false); m.position.set(x, z+h/2, y); g.add(m); return m; }
+function buildEl(el){
+  const g = new THREE.Group(), P = state.P;
+  switch(el.type){
+    case 'base': case 'tall': case 'wall': case 'box': g.add(buildCabinet(el)); break;
+    case 'glass': g.add(buildGlass(el)); break;
+    case 'fridge': g.add(buildFridge(el)); break;
+    case 'blind': { const SH = el.sock?P.SH:0; box(g, el.x,el.y,el.z, el.w-60,el.d-60, SH, M.sockel); box(g, el.x,el.y,el.z+SH, el.w,el.d, el.h-SH, M.korpus); break; }
+    case 'panel': { const SH = el.sock?P.SH:0; if(SH) box(g, el.x,el.y,el.z, el.w,el.d, SH, M.sockel); box(g, el.x,el.y,el.z+SH, el.w,el.d, el.h-SH, el.dark?M.korpus:M.front); break; }
+    case 'shelf': box(g, el.x,el.y,el.z, el.w,el.d,el.h, M.oak); box(g, el.x+30,el.y+el.d-40,el.z-6, el.w-60,14,6, M.led, false); break;
+    case 'ap': {
+      const s = new THREE.Shape(); s.moveTo(el.x,el.y); s.lineTo(el.x+el.w,el.y); s.lineTo(el.x+el.w,el.y+el.d); s.lineTo(el.x,el.y+el.d); s.closePath();
+      for(const k of state.els) if(k.type==='sink'){ const r = 24, a=k.x+r,b=k.y+r,c=k.x+k.w-r,d=k.y+k.d-r; if(a>el.x&&c<el.x+el.w&&b>el.y&&d<el.y+el.d){ const h = new THREE.Path(); h.moveTo(a,b); h.lineTo(a,d); h.lineTo(c,d); h.lineTo(c,b); h.closePath(); s.holes.push(h); } }
+      const geo = new THREE.ExtrudeGeometry(s,{depth:el.h, bevelEnabled:false}); geo.rotateX(Math.PI/2); geo.translate(0, el.z+el.h, 0);
+      const uv = geo.attributes.uv; for(let i=0;i<uv.count;i++) uv.setXY(i, uv.getX(i)/900, uv.getY(i)/900);
+      g.add(mesh(geo, M.ap)); break; }
+    case 'sink': { const r = 24, t = 8, x=el.x+r,y=el.y+r,w=el.w-2*r,d=el.d-2*r, z=el.z, h=el.h;
+      box(g, x,y,z, w,d,t, M.white, false); box(g, x,y,z, t,d,h, M.white, false); box(g, x+w-t,y,z, t,d,h, M.white, false); box(g, x,y,z, w,t,h, M.white, false); box(g, x,y+d-t,z, w,t,h, M.white, false);
+      cyl(g, x+w/2,y+d/2,z+t, 28,2, M.steel); break; }
+    case 'tap': { const cx = el.x+el.w/2, cy = el.y+el.d/2, dir = {E:[1,0],W:[-1,0],S:[0,1],N:[0,-1]}[el.face]||[1,0], L = 230;
+      cyl(g, cx,cy,el.z, 24,40, M.white); cyl(g, cx,cy,el.z+40, 13,el.h-40, M.white);
+      box(g, cx+(dir[0]<0?-L:dir[0]?0:-13), cy+(dir[1]<0?-L:dir[1]?0:-13), el.z+el.h-26, dir[0]?L:26, dir[1]?L:26, 26, M.white, false);
+      cyl(g, cx+dir[0]*(L-14), cy+dir[1]*(L-14), el.z+el.h-60, 11,36, M.white); break; }
+    case 'hob': { box(g, el.x,el.y,el.z, el.w,el.d,el.h, M.black);
+      const zx = [[61/792,301/792],[491/792,731/792]], zy = [[87,182],[187,282],[287,382],[387,482]].map(p=>[p[0]/512,p[1]/512]);
+      for(const a of zx) for(const b of zy) box(g, el.x+a[0]*el.w, el.y+b[0]*el.d, el.z+el.h, (a[1]-a[0])*el.w, (b[1]-b[0])*el.d, 1, M.zone, false);
+      box(g, el.x+el.w*.385, el.y+el.d*.3, el.z+el.h, el.w*.23, el.d*.4, 2, M.steel, false); box(g, el.x+el.w*.4, el.y+el.d*.34, el.z+el.h+1.5, el.w*.2, el.d*.32, 1, M.glassDark, false); break; }
+    case 'stool': { const cx = el.x+el.w/2, cy = el.y+el.d/2, r = Math.min(el.w,el.d)/2;
+      cyl(g, cx,cy,el.z, r*1.05,18, M.chrome); cyl(g, cx,cy,el.z+18, 22,el.h-98, M.chrome); cyl(g, cx,cy,el.z+el.h-80, r,80, M.white); break; }
+  }
+  g.traverse(o=>{o.userData.el = el.id;});
+  return g;
+}
+
+/* ---------- Raum ---------- */
+const WT = 250;
+const WALLS = [ // Innenkante a -> b, Raum liegt links der Laufrichtung? Normal wird aus Punkt im Raum berechnet
+  {k:'w5', a:[0,0], b:[4685,0]}, {k:'w6', a:[4685,0], b:[4685,1600]}, {k:'w7', a:[4685,1600], b:[3536,2704]},
+  {k:'w8', a:[3536,2704], b:[2936,2704]}, {k:'w1', a:[2050,4100], b:[1200,4100]}, {k:'w2', a:[1200,4100], b:[1200,4700]},
+  {k:'w3', a:[1200,4700], b:[0,4700]}, {k:'w4', a:[0,4700], b:[0,0]} ];
+const WINDOWS = [[800,1750],[3050,4000]];
+const wallObjs = [];
+function prism(pts, z0, z1, mat){
+  const s = new THREE.Shape(); pts.forEach((p,i)=>i?s.lineTo(p[0],p[1]):s.moveTo(p[0],p[1])); s.closePath();
+  const geo = new THREE.ExtrudeGeometry(s,{depth:z1-z0, bevelEnabled:false}); geo.rotateX(Math.PI/2); geo.translate(0,z1,0);
+  const m = mesh(geo, mat); m.castShadow = false; return m;
+}
+function buildRoom(){
+  while(wallsG.children.length) wallsG.remove(wallsG.children[0]); wallObjs.length = 0;
+  const P = state.P, H = P.H, fl = new THREE.Mesh(new THREE.PlaneGeometry(9000,8600), M.floor);
+  fl.rotation.x = -Math.PI/2; fl.position.set(2300,-1,2300); fl.receiveShadow = true; fl.userData.floor = 1; wallsG.add(fl);
+  const add = (k, pts, z0, z1, n, p)=>{ const m = prism(pts, z0, z1, M.wall); m.userData.wall = k; wallsG.add(m); wallObjs.push({m, n, p}); };
+  add('w5', [[-WT,-WT],[4685+WT,-WT],[4685+WT,0],[-WT,0]], 0,H, [0,1],[0,0]);
+  add('w6', [[4685,0],[4685+WT,0],[4685+WT,1706],[4685,1600]], 0,H, [-1,0],[4685,0]);
+  add('w7', [[4685,1600],[4685+WT,1706],[3636,2954],[3536,2704]], 0,H, [-.693,-.721],[4685,1600]);
+  add('w8', [[2936,2704],[3536,2704],[3636,2954],[2936,2954]], 0,H, [0,-1],[2936,2704]);
+  const L = P.L, W1 = L-P.n2;
+  add('w1', [[1200,W1],[2050,W1],[2050,W1+WT],[1200,W1+WT]], 0,H, [0,-1],[1200,W1]);
+  add('w2', [[1200,W1+WT],[1450,W1+WT],[1450,L+WT],[1200,L+WT]], 0,H, [-1,0],[1200,W1]);
+  add('w3', [[-WT,L],[1200,L],[1200,L+WT],[-WT,L+WT]], 0,H, [0,-1],[0,L]);
+  // linke Wand mit zwei Fenstern
+  const n4 = [1,0], p4 = [0,0], s0 = P.sill, s1 = Math.min(H, P.sill+P.winH); let y = 0;
+  for(const [a,b] of WINDOWS){ add('w4', [[-WT,y],[0,y],[0,a],[-WT,a]], 0,H, n4,p4); add('w4', [[-WT,a],[0,a],[0,b],[-WT,b]], 0,s0, n4,p4); if(s1<H) add('w4', [[-WT,a],[0,a],[0,b],[-WT,b]], s1,H, n4,p4);
+    const gl = new THREE.Mesh(new THREE.BoxGeometry(8,s1-s0,b-a), M.sky); gl.position.set(-WT/2,(s0+s1)/2,(a+b)/2); gl.userData.wall = 'w4'; wallsG.add(gl); wallObjs.push({m:gl,n:n4,p:p4});
+    const fr = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(60,s1-s0,b-a)), edgeMat); fr.position.copy(gl.position); fr.raycast=()=>{}; wallsG.add(fr); wallObjs.push({m:fr,n:n4,p:p4}); y = b; }
+  add('w4', [[-WT,y],[0,y],[0,L],[-WT,L]], 0,H, n4,p4);
+}
+function updateWalls(){
+  for(const w of wallObjs){
+    let v = true;
+    if(state.walls==='aus') v = false;
+    else if(state.walls==='auto') v = (camera.position.x-w.p[0])*w.n[0]+(camera.position.z-w.p[1])*w.n[1] > -40;
+    w.m.visible = v;
+  }
+}
+
+/* ---------- Beschriftung ---------- */
+function label(text, o){
+  o = o||{}; const fs = 44, c = document.createElement('canvas'), g = c.getContext('2d'); g.font = `500 ${fs}px "IBM Plex Mono",monospace`;
+  const tw = Math.ceil(g.measureText(text).width)+28; c.width = tw; c.height = fs+22;
+  g.font = `500 ${fs}px "IBM Plex Mono",monospace`; g.fillStyle = o.bg||'rgba(251,251,249,.92)'; g.fillRect(0,0,c.width,c.height);
+  if(o.border){ g.strokeStyle = o.border; g.lineWidth = 4; g.strokeRect(2,2,c.width-4,c.height-4); }
+  g.fillStyle = o.fg||'#b8371f'; g.textBaseline = 'middle'; g.fillText(text, 14, c.height/2+2);
+  const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({map:t, depthTest:!!o.depth, transparent:true})); const h = o.h||110;
+  s.scale.set(h*c.width/c.height, h, 1); s.renderOrder = 10; s.raycast = ()=>{}; return s;
+}
+const dimMat = new THREE.LineBasicMaterial({color:0xb8371f});
+const measMat = new THREE.LineBasicMaterial({color:0xb8371f, depthTest:false, transparent:true});
+function lineSeg(g, pts, mat){ const l = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts.map(p=>new THREE.Vector3(p[0],p[2]||4,p[1]))), mat||dimMat); l.renderOrder = 9; l.raycast=()=>{}; g.add(l); return l; }
+/* Maßkette entlang x (axis 'x', fest y) oder entlang y (axis 'y', fest x) */
+function chain(g, axis, fix, ticks, z){
+  z = z||4; const pts = [], T = 70, P = (v,o)=>axis==='x'?[v,fix+(o||0),z]:[fix+(o||0),v,z];
+  pts.push(P(ticks[0]),P(ticks[ticks.length-1]));
+  for(const t of ticks) pts.push(P(t,-T),P(t,T));
+  lineSeg(g, pts);
+  for(let i=1;i<ticks.length;i++){ const s = label(String(Math.round(ticks[i]-ticks[i-1])),{depth:1,h:150}), m = P((ticks[i]+ticks[i-1])/2); s.position.set(m[0], z+90, m[1]); g.add(s); }
+}
+function buildOverlays(){
+  while(overG.children.length) overG.remove(overG.children[0]);
+  const by = id=>state.els.find(e=>e.id===id);
+  if(state.dims){
+    const g = new THREE.Group(); overG.add(g);
+    chain(g,'x',-520, state.variant!=='A'?[0,650,1650,1750,2350,2950,3600,4685]:[0,650,1650,1950,2950,3600,4685]); chain(g,'x',-860,[0,4685]);
+    const RL = state.P.L, W1 = RL-state.P.n2;
+    chain(g,'y',-520,[0,800,1750,3050,4000,RL]); chain(g,'y',-860,[0,650,1250,1850,2500,RL]); chain(g,'y',-1200,[0,RL]);
+    { const ys = new Set([0]); for(const e of state.els) if(e.face==='W' && e.x>=2800 && e.h>1000){ ys.add(e.y); ys.add(e.y+e.d); } for(const e of state.els) if(e.type==='panel' && e.x>=3000 && e.h>1000){ ys.add(e.y); ys.add(e.y+e.d); } chain(g,'y',2780,[...ys].sort((p,q)=>p-q)); } chain(g,'x',3200,[0,650,1850]);
+    { const f = by('fridge'); if(f && f.face==='N') chain(g,'x',RL+480,[0,f.x,f.x+f.w,1200]); } chain(g,'y',5200,[0,1600]); chain(g,'x',3180,[2936,3536]); chain(g,'x',W1+480,[1200,2050]); chain(g,'y',1700,[W1,RL]);
+    lineSeg(g,[[4900,1810],[3750,2915]]); const s = label('1593',{depth:1}); s.position.set(4420,74,2470); g.add(s);
+  }
+  if(state.pos){ for(const e of state.els){ if(!e.pos) continue; const s = label(e.pos,{bg:'#1f2a2c',fg:'#fbfbf9',h:120}); s.position.set(e.x+e.w/2, e.z+e.h+90, e.y+e.d/2); overG.add(s); } }
+  if(state.notes){
+    { const s = label('Speise',{fg:'#66726f',h:150,depth:1}); s.position.set(4050,120,1150); overG.add(s); }
+    const note = (t,x,y,z)=>{ const s = label(t,{fg:'#1f2a2c',border:'#b8371f',h:105}); s.position.set(x,z,y); overG.add(s); };
+    const sh = by('shelf'), e10 = by('e10'), hob = by('hob'), e3 = by('e3'), e1 = by('e1');
+    if(sh) note('Regalbrett ca. 150 cm, beleuchtet', sh.x+sh.w/2, sh.y+120, sh.z+sh.h+150);
+    if(e10) note('Mitnehmer oberster Schub', e10.x+e10.w/2, e10.y+e10.d+40, e10.h-230);
+    if(hob) note('Kochfeld matt', hob.x+hob.w/2, hob.y+hob.d/2, hob.z+230);
+    if(e3&&e1){ const y0 = e3.y+e3.d, gap = e1.y-y0; if(gap>0){ const m = new THREE.Mesh(new THREE.BoxGeometry(e1.w-40, e1.h-state.P.SH-40, gap), M.duct); m.position.set(e1.x+e1.w/2, state.P.SH+(e1.h-state.P.SH)/2, y0+gap/2); m.raycast=()=>{}; overG.add(m); }
+      note(Math.round(gap)+' mm für Abluftrohr', 420, y0+gap/2, e1.h+260); }
+  }
+}
+
+/* ---------- Aufbau und Auswahl ---------- */
+let selBox = null;
+function rebuild(){
+  while(elsG.children.length){ const c = elsG.children[0]; elsG.remove(c); c.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); }
+  for(const e of state.els){ const g = buildEl(e); g.userData.root = e.id; elsG.add(g); }
+  buildOverlays(); drawSel(); renderSide();
+}
+function drawSel(){
+  if(selBox){ root.remove(selBox); selBox = null; }
+  const g = elsG.children.find(c=>c.userData.root===state.sel); if(!g) return;
+  selBox = new THREE.Box3Helper(new THREE.Box3().setFromObject(g).expandByScalar(6), 0xb8371f); selBox.material.depthTest = false; selBox.renderOrder = 8; selBox.raycast=()=>{}; root.add(selBox);
+}
+const getEl = id=>state.els.find(e=>e.id===id);
+const semantic = e=>{ const side = e.face==='E'||e.face==='W'; return {wKey: side?'d':'w', dKey: side?'w':'d'}; };
+function setField(e, key, val){
+  val = Math.round(val); if(!isFinite(val)) return;
+  const {wKey,dKey} = semantic(e);
+  if(key==='breite'){ e[wKey] = Math.max(5,val); }
+  else if(key==='tiefe'){ val = Math.max(5,val); if(e.face==='N'){ e.y += e.d-val; } if(e.face==='W'){ e.x += e.w-val; } e[dKey] = val; }
+  else if(key==='h'){ e.h = Math.max(1,val); }
+  else e[key] = val;
+}
+function select(id){ state.sel = id; if(!id) state.move = false; drawSel(); renderSide(); }
+
+/* ---------- Seitenleiste ---------- */
+const $ = id=>document.getElementById(id);
+const esc = s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function title(e){ return (e.pos&&e.pos!=='AP'?'Pos. '+e.pos+' ':'')+e.name; }
+function renderSel(){
+  const e = getEl(state.sel), box = $('sel');
+  if(!e){ box.innerHTML = '<p class="empty">Noch nichts ausgewählt. Klicke im Modell oder in der Positionsliste auf ein Teil, um Maße und Lage zu ändern.</p>'; return; }
+  const s = semantic(e), F = (k,l,v)=>`<label>${l}<input id="f_${k}" data-f="${k}" type="number" step="10" value="${Math.round(v)}"></label>`;
+  box.innerHTML = `<div class="selhead">${e.pos?`<span class="pill">${esc(e.pos)}</span>`:''}<span class="selname">${esc(e.name)}</span></div>
+   <div class="selcode">${esc(e.code||TYPE_LABEL[e.type]||'')}</div>
+   <div class="fields">${F('breite','Breite',e[s.wKey])}${F('tiefe','Tiefe',e[s.dKey])}${F('h','Höhe',e.h)}${F('z','Unterkante über Boden',e.z)}${F('x','Abstand linke Wand',e.x)}${F('y','Abstand obere Wand',e.y)}${e.type==='fridge'?F('fzW','Gefriertür, Breite (angenommen)',fridgeDoors(e).lw):''}</div>
+   <div class="row"><button class="btn" id="bMove" aria-pressed="${state.move}">Mit der Maus verschieben</button><button class="btn" id="bDup">Duplizieren</button><button class="btn" id="bDel">Entfernen</button><button class="btn" id="bRes">Zurücksetzen</button></div>${segList(e).some(q=>q.can)?`<p class="assume" style="margin:10px 0 4px">Einzeln öffnen und schließen:</p><div class="row" style="margin-top:0">${segList(e).filter(q=>q.can).map(q=>`<button class="btn" data-seg="${q.i}" aria-pressed="${segOpen(e,q.i)}">${esc(q.label)}</button>`).join('')}</div>`:''}
+   <p class="assume">Pfeiltasten schieben um 10 mm, mit Umschalt um 100 mm.</p>`;
+  box.querySelectorAll('input').forEach(i=>i.addEventListener('change',()=>{ setField(e, i.dataset.f, +i.value); rebuild(); }));
+  box.querySelectorAll('[data-seg]').forEach(b=>b.onclick = ()=>toggleOpen(e, +b.dataset.seg));
+  $('bMove').onclick = ()=>{ state.move = !state.move; renderSel(); };
+  $('bDup').onclick = ()=>{ const n = clone(e); n.id = 'n'+(state.nid++); n.pos = ''; n.neu = 1; const s2 = semantic(e); if(s2.wKey==='w') n.x += e.w; else n.y += e.d; state.els.push(n); state.sel = n.id; rebuild(); };
+  $('bDel').onclick = ()=>{ setEls(state.els.filter(k=>k!==e)); state.sel = null; state.move = false; rebuild(); };
+  $('bRes').onclick = ()=>{ const o = baseEls().find(k=>k.id===e.id); if(o){ Object.assign(e, clone(o)); rebuild(); } };
+}
+function clearances(){
+  const g = id=>getEl(id), out = [], talls = state.els.filter(e=>(e.type==='tall'||e.type==='glass'||e.type==='fridge') && e.face==='W');
+  const ap1 = g('ap1'), ap2 = g('ap2'), ap3 = g('ap3'), fr = g('fridge'), tx = talls.length?Math.min(...talls.map(e=>e.x)):null;
+  if(ap1&&ap3) out.push(['Arbeitsgang Zeile zu Halbinsel', ap3.y-(ap1.y+ap1.d), 1000]);
+  if(ap2&&tx!=null) out.push(['Spüle zu Hochschränken', tx-(ap2.x+ap2.w), 1000]);
+  if(ap3&&tx!=null) out.push(['Durchgang Halbinsel zu Hochschränken', tx-(ap3.x+ap3.w), 900]);
+  if(ap3&&fr&&fr.face==='N') out.push(['Theke zu Kühlschrank', fr.y-(ap3.y+ap3.d), 900]);
+  if(ap3&&fr&&fr.face==='W') out.push(['Halbinsel zu Kühlschrank, Griffkante', fr.x-(ap3.x+ap3.w), 900]);
+  if(fr&&fr.face==='W'&&ap3){ const q = fridgeDoors(fr), fx = fr.x+fr.w-q.body, edge = ap3.x+ap3.w;
+    out.push(['Gefriertür offen, Spitze bis Flucht Halbinsel', fx-q.lw-edge, 500]);
+    out.push(['Kühltür offen, Spitze bis Halbinsel', fx-q.rw-edge, 500]);
+    out.push(['Kühltür offen, Luft zur Wand rechts', 2704-(fr.y+fr.d+q.t), 10]); }
+  const tur = g('e13'); if(tur&&fr&&fr.face==='W') out.push(['Tür zur Speise bis Kühlschrank', fr.y-(tur.y+tur.d), 0]);
+  if(ap3) out.push(['Thekenüberstand hinter Rückwand', (g('e1')?ap3.y+ap3.d-(g('e1').y+g('e1').d):0), 250]);
+  const e3 = g('e3'), e1 = g('e1'); if(e3&&e1) out.push(['Schacht für Abluftrohr', e1.y-(e3.y+e3.d), 150]);
+  $('clear').innerHTML = out.map(r=>`<dt>${r[0]}</dt><dd class="num${r[1]<r[2]?' warn':''}">${Math.round(r[1])}</dd>`).join('');
+}
+function changes(){
+  const L = [], P = state.P, names = {SH:'Sockelhöhe',T:'Arbeitsplattenstärke',H:'Raumhöhe',sill:'Fensterbrüstung',winH:'Fensterhöhe',L:'Länge linke Wand',n2:'Nischentiefe'};
+  for(const k in names) if(P[k]!==P0[k]) L.push(`${names[k]}: ${P0[k]} → ${P[k]}`);
+  for(const o of orig){ const e = getEl(o.id); if(!e){ L.push(`${title(o)}: entfernt`); continue; }
+    const so = semantic(o), se = semantic(e), d = [], turned = e.face!==o.face;
+    if(turned) d.push(e.type==='fridge'?'umgestellt, Front zur Küche nach links':'Öffnung zur Speise gedreht');
+    if(e[se.wKey]!==o[so.wKey]) d.push(`Breite ${o[so.wKey]} → ${e[se.wKey]}`);
+    if(e[se.dKey]!==o[so.dKey]) d.push(`Tiefe ${o[so.dKey]} → ${e[se.dKey]}`);
+    if(e.h!==o.h) d.push(`Höhe ${o.h} → ${e.h}`);
+    if(e.z!==o.z) d.push(`Unterkante ${o.z} → ${e.z}`);
+    const ex = o.face==='W'?e.x+e.w:e.x, ox = o.face==='W'?o.x+o.w:o.x, ey = o.face==='N'?e.y+e.d:e.y, oy = o.face==='N'?o.y+o.d:o.y;
+    if(turned && e.type==='fridge'){ d.push(`neue Lage ${e.x} von links, ${e.y} von oben`); L.push(`${title(o)}: ${d.join(', ')}`); continue; }
+    if(ex!==ox) d.push(`${ex>ox?'nach rechts':'nach links'} um ${Math.abs(ex-ox)}`);
+    if(ey!==oy) d.push(`${ey>oy?'von der oberen Wand weg':'zur oberen Wand hin'} um ${Math.abs(ey-oy)}`);
+    if(d.length) L.push(`${title(o)}: ${d.join(', ')}`);
+  }
+  for(const e of state.els) if(!orig.find(o=>o.id===e.id)){ const s = semantic(e); L.push(`Neu, ${e.name}: ${e[s.wKey]} × ${e[s.dKey]} × ${e.h}, ${e.x} von links, ${e.y} von oben, Unterkante ${e.z}`); }
+  return L;
+}
+function renderSide(){
+  renderSel(); clearances();
+  { const e = getEl(state.sel), ok = !!(e && canOpen(e)), b = $('tOpen'), o = ok && (state.selSeg!=null ? segOpen(e,state.selSeg) : isOpen(e)); b.disabled = !ok; b.setAttribute('aria-pressed', o); b.textContent = o ? 'Auswahl schließen' : 'Auswahl öffnen'; }
+  const L = changes(); $('log').innerHTML = L.length?'<ol class="log">'+L.map(t=>`<li>${esc(t)}</li>`).join('')+'</ol>':'<p class="empty">Keine Änderungen gegenüber dem Plan.</p>';
+  const P = state.P; $('pSH').value = P.SH; $('pT').value = P.T; $('pH').value = P.H; $('pSill').value = P.sill; $('pWinH').value = P.winH; $('pL').value = P.L; $('pN2').value = P.n2; $('pAP').value = (P.SH+KORPUS+P.T)+' mm';
+  $('list').tBodies[0].innerHTML = state.els.filter(e=>e.type!=='stool').map(e=>{ const s = semantic(e); return `<tr class="pick${e.id===state.sel?' on':''}" data-id="${e.id}"><td class="num">${esc(e.pos||'')}</td><td>${esc(e.name)}<br><span class="num" style="color:var(--muted)">${esc(e.code||'')}</span></td><td class="num" style="text-align:right;white-space:nowrap">${e[s.wKey]} × ${e[s.dKey]}<br>× ${e.h}</td></tr>`; }).join('');
+  snapshot();
+}
+$('list').addEventListener('click', ev=>{ const tr = ev.target.closest('tr[data-id]'); if(tr){ state.selSeg = null; select(tr.dataset.id); } });
+function setParam(k, v){
+  const P = state.P; v = Math.round(v); if(!isFinite(v)||v===P[k]) return; const dlt = v-P[k]; P[k] = v;
+  const shift = (arr)=>{ for(const e of arr){ if(k==='SH'){ if(e.sock) e.h += dlt; else if(e.top) e.z += dlt; } if(k==='T'){ if(e.type==='ap') e.h += dlt; else if(e.top===2) e.z += dlt; } } };
+  shift(V.A.els); shift(V.B.els); shift(V.C.els);
+  if(k==='L'){ for(const a of [V.A.els, V.B.els, V.C.els]) for(const e of a) if(e.id==='fridge' && e.face==='N') e.y += dlt; }
+  orig = planEls(P);
+  if(k==='H'||k==='sill'||k==='winH'||k==='L'||k==='n2') buildRoom();
+  rebuild();
+}
+[['pSH','SH'],['pT','T'],['pH','H'],['pSill','sill'],['pWinH','winH'],['pL','L'],['pN2','n2']].forEach(([id,k])=>$(id).addEventListener('change',()=>setParam(k, +$(id).value)));
+document.querySelectorAll('[data-add]').forEach(b=>b.onclick = ()=>{
+  const t = b.dataset.add, P = state.P, BT = P.SH+KORPUS, e = {id:'n'+(state.nid++), pos:'', code:'', neu:1, face:'N', z:0, x:2200, y:3300};
+  if(t==='base') Object.assign(e,{name:'Unterschrank neu', type:'base', fronts:2, w:600,d:580,h:BT, sock:1});
+  if(t==='tall') Object.assign(e,{name:'Hochschrank neu', type:'tall', w:600,d:581,h:P.SH+HOCH, sock:1});
+  if(t==='wall') Object.assign(e,{name:'Hängeschrank neu', type:'wall', face:'S', x:650,y:0, z:1450, w:1000,d:350,h:720});
+  if(t==='box')  Object.assign(e,{name:'Quader neu', type:'box', w:600,d:600,h:600});
+  state.els.push(e); state.sel = e.id; rebuild();
+});
+$('resetAll').onclick = ()=>{ state.P = Object.assign({},P0); V.A.els = planEls(P0); V.B.els = optionEls(P0); V.C.els = optionEls(P0,1); state.els = V[state.variant].els; orig = planEls(P0); state.sel = null; state.move = false; buildRoom(); rebuild(); };
+$('copyLog').onclick = ()=>{
+  const L = changes(), txt = 'Küche Kommission 1389/1, '+VNAME[state.variant]+': Änderungen gegenüber Plan vom 10.12.2025 (Maße in mm)\n'+(L.length?L.map((t,i)=>(i+1)+'. '+t).join('\n'):'Keine Änderungen.');
+  const done = ()=>{ $('copyLog').textContent = 'Kopiert'; setTimeout(()=>$('copyLog').textContent='Liste kopieren',1600); };
+  const fallback = ()=>{ const o = $('copyOut'); o.style.display = 'block'; o.value = txt; o.focus(); o.select(); };
+  try{ navigator.clipboard.writeText(txt).then(done, fallback); }catch(_){ fallback(); }
+};
+
+/* ---------- Bedienung ---------- */
+const VIEWS = { uebersicht:[[-1900,4300,5600],[1900,650,1500]], oben:[[2200,42000,2360],[2200,0,2350],11], hoch:[[-1300,1750,1450],[3019,1100,1350]], theke:[[2950,1700,4650],[900,750,2300]], kuehl:[[2900,1900,1500],[600,850,3900]], spuele:[[2700,1750,1750],[0,880,950]], geraete:[[900,2000,3300],[2350,1100,0]] };
+function setView(k){ let v = VIEWS[k]; const f = getEl('fridge'); if(k==='kuehl' && f && f.face==='W') v = [[350,1800,f.y-500],[3019,900,f.y+f.d/2]]; camera.fov = v[2]||42; camera.updateProjectionMatrix(); camera.position.set(...v[0]); controls.target.set(...v[1]); controls.update(); }
+function setVariant(v){
+  state.variant = v; state.els = V[v].els; state.sel = null; state.move = false;
+  document.querySelectorAll('[data-variant]').forEach(x=>x.setAttribute('aria-pressed', x.dataset.variant===v));
+  $('sub').textContent = v==='B' ? 'Option 1: Kühlschrank rechts, Ofen links, Schwenktisch an der Ecke. Alle Maße in mm' : v==='C' ? 'Option 2: Kühlschrank rechts, Schwenktisch links, Ofen an der Ecke. Alle Maße in mm' : 'Plan vom 10.12.2025 mit korrigierter linker Wand. Alle Maße in mm';
+  rebuild();
+}
+document.querySelectorAll('[data-variant]').forEach(b=>b.onclick = ()=>setVariant(b.dataset.variant));
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick = ()=>setView(b.dataset.view));
+document.querySelectorAll('[data-walls]').forEach(b=>b.onclick = ()=>{ state.walls = b.dataset.walls; document.querySelectorAll('[data-walls]').forEach(x=>x.setAttribute('aria-pressed', x===b)); });
+const tog = (id,key,after)=>{ $(id).onclick = ()=>{ state[key] = !state[key]; $(id).setAttribute('aria-pressed', state[key]); (after||buildOverlays)(); }; };
+function toggleOpen(e, seg){ if(!e || !canOpen(e)) return;
+  const L = segList(e);
+  if(seg!=null && L.length>1){ if(!L[seg] || !L[seg].can) return; if(!e.aufS) e.aufS = Array(L.length).fill(!!e.auf); e.aufS[seg] = !e.aufS[seg]; e.auf = 0; }
+  else { const o = !isOpen(e); e.aufS = null; e.auf = o?1:0; }
+  rebuild(); }
+$('tOpen').onclick = ()=>toggleOpen(getEl(state.sel), state.selSeg);
+$('tClose').onclick = ()=>{ for(const e of state.els){ delete e.auf; delete e.aufS; } rebuild(); };
+renderer.domElement.addEventListener('dblclick', ev=>{ const h = cast(ev, elsG.children)[0]; if(h){ state.selSeg = h.object.userData.seg==null?null:h.object.userData.seg; select(h.object.userData.el); toggleOpen(getEl(state.sel), state.selSeg); } });
+tog('tDims','dims'); tog('tPos','pos'); tog('tNotes','notes');
+tog('tMeasure','measure', ()=>{ measPts.length = 0; while(measG.children.length) measG.remove(measG.children[0]); $('hint').textContent = state.measure?'Messen: zwei Punkte im Modell anklicken. Ein dritter Klick beginnt neu.':'Ziehen dreht, Rechtsklick oder zwei Finger verschieben, Mausrad zoomt. Klick wählt aus, Doppelklick öffnet oder schließt genau die angeklickte Tür.'; });
+$('toggleSide').onclick = ()=>{ const o = $('side').classList.toggle('open'); $('toggleSide').setAttribute('aria-expanded', o); };
+
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), measPts = [];
+function cast(ev, objs){ const r = renderer.domElement.getBoundingClientRect(); mouse.set((ev.clientX-r.left)/r.width*2-1, -(ev.clientY-r.top)/r.height*2+1); ray.setFromCamera(mouse, camera); return ray.intersectObjects(objs, true).filter(h=>h.object.visible && (!h.object.parent || h.object.parent.visible)); }
+let down = null, drag = null;
+renderer.domElement.addEventListener('pointerdown', ev=>{
+  down = {x:ev.clientX, y:ev.clientY};
+  if(state.move && state.sel && ev.button===0){
+    const h = cast(ev, elsG.children)[0];
+    if(h && h.object.userData.el===state.sel){ const e = getEl(state.sel); drag = {plane:new THREE.Plane(new THREE.Vector3(0,1,0), -h.point.y), p0:h.point.clone(), x0:e.x, y0:e.y}; controls.enabled = false; renderer.domElement.setPointerCapture(ev.pointerId); }
+  }
+});
+renderer.domElement.addEventListener('pointermove', ev=>{
+  if(!drag) return; cast(ev, []); const p = new THREE.Vector3(); if(!ray.ray.intersectPlane(drag.plane, p)) return;
+  const e = getEl(state.sel), nx = Math.round((drag.x0+p.x-drag.p0.x)/10)*10, ny = Math.round((drag.y0+p.z-drag.p0.z)/10)*10;
+  if(nx!==e.x||ny!==e.y){ e.x = nx; e.y = ny; const g = elsG.children.find(c=>c.userData.root===e.id); elsG.remove(g); const n = buildEl(e); n.userData.root = e.id; elsG.add(n); drawSel(); }
+});
+renderer.domElement.addEventListener('pointerup', ev=>{
+  if(drag){ drag = null; controls.enabled = true; rebuild(); return; }
+  if(!down || Math.hypot(ev.clientX-down.x, ev.clientY-down.y) > 5 || ev.button!==0) return;
+  if(state.measure){
+    const h = cast(ev, [elsG, wallsG])[0]; if(!h) return;
+    if(measPts.length>=2){ measPts.length = 0; while(measG.children.length) measG.remove(measG.children[0]); }
+    measPts.push(h.point.clone()); const dot = new THREE.Mesh(new THREE.SphereGeometry(18,12,8), new THREE.MeshBasicMaterial({color:0xb8371f, depthTest:false})); dot.position.copy(h.point); dot.renderOrder = 11; measG.add(dot);
+    if(measPts.length===2){ const [a,b] = measPts; const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]), measMat); l.renderOrder = 11; measG.add(l);
+      const s = label(Math.round(a.distanceTo(b))+' mm  (waagrecht '+Math.round(Math.hypot(a.x-b.x,a.z-b.z))+')',{h:120,border:'#b8371f',fg:'#1f2a2c'}); s.position.copy(a).add(b).multiplyScalar(.5); s.position.y += 110; measG.add(s); }
+    return;
+  }
+  const h = cast(ev, elsG.children)[0]; state.selSeg = h && h.object.userData.seg!=null ? h.object.userData.seg : null; select(h?h.object.userData.el:null);
+});
+addEventListener('keydown', ev=>{
+  if(!state.sel || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  const k = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[ev.key]; if(!k) return;
+  ev.preventDefault(); const e = getEl(state.sel), s = ev.shiftKey?100:10; e.x += k[0]*s; e.y += k[1]*s; rebuild();
+});
+
+function resize(){ const w = stage.clientWidth, h = stage.clientHeight; if(!w||!h) return; renderer.setSize(w,h,false); camera.aspect = w/h; camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(stage);
+function applyTheme(){ scene.background = new THREE.Color(css('--paper')||'#eef0ee'); }
+new MutationObserver(applyTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+/* ---------- Zustand über Neuveröffentlichungen behalten ---------- */
+let snapOn = false;
+function snapshot(){ if(snapOn && window.claude && claude.hot && claude.hot.snapshot) claude.hot.snapshot(()=>({v:16, P:state.P, A:V.A.els, B:V.B.els, C:V.C.els, variant:state.variant, nid:state.nid})); }
+function start(d){
+  if(d && d.v===16 && d.P && Array.isArray(d.A) && Array.isArray(d.B)){ try{ state.P = Object.assign({},P0,d.P); V.A.els = d.A; V.B.els = d.B; V.C.els = Array.isArray(d.C)?d.C:optionEls(state.P,1); state.nid = d.nid||1; orig = planEls(state.P); state.variant = V[d.variant]?d.variant:'A'; }
+    catch(_){ state.P = Object.assign({},P0); V.A.els = planEls(P0); V.B.els = optionEls(P0); V.C.els = optionEls(P0,1); state.variant = 'A'; } }
+  state.els = V[state.variant].els;
+  document.querySelectorAll('[data-variant]').forEach(x=>x.setAttribute('aria-pressed', x.dataset.variant===state.variant));
+  snapOn = true; applyTheme(); resize(); buildRoom(); rebuild(); setView('uebersicht');
+  (function loop(){ if(!window.__noLoop) requestAnimationFrame(loop); controls.update(); updateWalls(); renderer.render(scene, camera); })();
+}
+window.__frame = ()=>{ controls.update(); updateWalls(); renderer.render(scene, camera); };
+window.__api = {camera, state, setVariant, setView, select, rebuild, getEl, setField, changes};
+if(window.claude && claude.hot && claude.hot.ready) claude.hot.ready(start); else start((window.claude && claude.hot && claude.hot.data) || {});
+</script>
+</body>
+</html>
